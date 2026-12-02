@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e3f2e9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Auditoría">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Auditoría de campo · APSAVET</title>
+<style>
+:root{--bg:#f5f8f4;--card:#fff;--ink:#22302a;--mut:#5f6e66;--line:#dfe7e0;--pri:#a8d5bd;--pri2:#e3f2e9;--priink:#1d4a35;
+--ok:#cdeedb;--okink:#1b6640;--mid:#fbeab3;--midink:#755600;--bad:#f8d4d2;--badink:#972f2a;--na:#eceff0;--naink:#58636a}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{background:var(--pri2);border-bottom:1px solid var(--line);padding:calc(12px + env(safe-area-inset-top)) max(4vw,14px) 12px}
+header .in{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:12px;justify-content:space-between}
+header b{font-size:19px;font-weight:800;color:var(--priink)}header small{color:var(--mut);font-size:13px}
+#conn{background:none;border:0;color:var(--mut);font-size:13px;text-align:right;cursor:pointer;padding:6px 0;min-height:44px}
+main{max-width:760px;margin:0 auto;padding:16px max(4vw,14px) 110px}
+h1{font-size:24px;line-height:1.15;margin:4px 0 6px;font-weight:800}h1 span{color:var(--mut);font-weight:600}
+h2{font-size:18px;margin:0 0 10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.meta{color:var(--mut);font-size:14px;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer}
+.btn.pri{background:var(--pri);border-color:#93c8ab;color:var(--priink)}.btn.danger{color:var(--badink);border-color:#efc3c0}.btn.full{width:100%}
+.btn:disabled{opacity:.5}
+.link{background:none;border:0;color:var(--priink);text-decoration:underline;cursor:pointer;min-height:44px;padding:0}
+input,textarea{width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:10px 12px}
+input{min-height:46px}textarea{resize:vertical}input:focus,textarea:focus{outline:2px solid #8cc7a9;border-color:transparent}
+.tools{display:grid;gap:10px;margin-bottom:14px}.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600;font-size:14px;flex:none}.chip.on{background:var(--pri);border-color:#93c8ab;color:var(--priink)}
+.card{width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;cursor:pointer}
+.card strong{font-size:17px}.card .meta{display:block}
+.tag{grid-column:1/-1;justify-self:start;font-size:12px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--na);color:var(--naink)}.tag.live{background:var(--pri2);color:var(--priink)}.tag.pend{background:var(--mid);color:var(--midink)}
+.pill{font-weight:800;font-size:17px;padding:5px 11px;border-radius:12px;white-space:nowrap}
+.ok{background:var(--ok);color:var(--okink)}.mid{background:var(--mid);color:var(--midink)}.bad{background:var(--bad);color:var(--badink)}.na{background:var(--na);color:var(--naink)}
+.empty{color:var(--mut);background:#fff;border:1px dashed var(--line);border-radius:14px;padding:18px;text-align:center}
+.back{background:none;border:0;color:var(--priink);font-weight:700;min-height:44px;padding:0;cursor:pointer}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;margin-bottom:12px}
+.score{text-align:center;border-radius:16px;padding:10px 14px;min-width:100px}.score b{display:block;font-size:32px;line-height:1.05;font-weight:800}.score small{font-size:13px}
+.bars{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px;margin-bottom:12px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px}.bar .tr{height:12px;background:var(--na);border-radius:99px;overflow:hidden}.bar .tr i{display:block;height:100%;border-radius:99px;background:#cfd6d9}
+.bar .tr.ok i{background:#8fd3ad}.bar .tr.mid i{background:#f1cf63}.bar .tr.bad i{background:#ee9f9a}.bar .v{text-align:right;font-weight:700;white-space:nowrap}
+.secnav{display:flex;gap:8px;padding:4px 0 10px;position:sticky;top:0;background:var(--bg);z-index:2;overflow-x:auto}
+.sec{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px;scroll-margin-top:60px}
+.item{padding:12px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0;padding-top:2px}
+.itxt{margin:0 0 8px;font-weight:600}
+.lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.lvb{min-height:46px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:15px;cursor:pointer;color:var(--mut)}
+.lvb[aria-pressed=true].ok{background:var(--ok);border-color:#9fd8b8;color:var(--okink)}.lvb[aria-pressed=true].mid{background:var(--mid);border-color:#ecd27c;color:var(--midink)}
+.lvb[aria-pressed=true].bad{background:var(--bad);border-color:#eaaaa5;color:var(--badink)}.lvb[aria-pressed=true].na{background:var(--na);border-color:#cfd6d9;color:var(--naink)}
+.by{margin:4px 0 0;font-size:13px;color:var(--mut);min-height:1em}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+.form{display:grid;gap:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
+.form label{display:grid;gap:6px;font-weight:700}.opt{color:var(--mut);font-weight:400;font-size:14px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:grid;gap:4px}legend{font-weight:700;padding:0 6px}
+.chk{display:flex!important;align-items:center;gap:10px;min-height:44px;font-weight:600!important}.chk input{width:22px;height:22px;min-height:0}
+.syncbar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));z-index:5}
+.syncbar .in{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}.syncbar span{font-size:14px;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#bbb;margin-right:6px}.dot.live{background:#6cc596}.dot.warn{background:#f1cf63}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#22302a;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}#toast.on{opacity:1}
+#modal{position:fixed;inset:0;background:rgba(34,48,42,.35);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}#modal.on{display:flex}
+#modal .box{background:#fff;border-radius:16px;padding:18px;max-width:460px;width:100%;display:grid;gap:12px}
+.box2{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;display:grid;gap:10px}
+code{background:var(--pri2);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+@media(max-width:600px){h1{font-size:21px}.bar{grid-template-columns:minmax(0,6.5em) minmax(0,1fr) 3em}.score b{font-size:27px}.lvb{font-size:14px}}
+</style>
+</head>
+<body>
+<header><div class="in"><div><b>Auditoría de campo</b><br><small>APSAVET</small></div><button id="conn" data-act="ajustes"><span class="dot"></span>…</button></div></header>
+<main id="app"><p class="empty">Cargando…</p></main>
+<div id="toast" role="status"></div>
+<div id="modal"><div class="box"><p id="mtxt" style="margin:0"></p><textarea id="mcopy" rows="7" style="display:none" readonly></textarea><div class="actions"><button class="btn" id="mno">Cancelar</button><button class="btn danger" id="mok">Confirmar</button></div></div></div>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LV={b:{t:'Bien',p:10,c:'ok'},r:{t:'Regular',p:5,c:'mid'},m:{t:'Mal',p:0,c:'bad'},na:{t:'N/A',p:null,c:'na'}};
+const K='aud-';
+const load=(k,d)=>{try{const v=localStorage.getItem(K+k);return v?JSON.parse(v):d}catch(e){return d}};
+let lsWarned=false;
+const store=(k,v)=>{try{localStorage.setItem(K+k,JSON.stringify(v))}catch(e){if(!lsWarned){lsWarned=true;toast('El teléfono no tiene lugar para guardar. Liberá espacio.')}}};
+const S={cfg:load('cfg',{api:'',codigo:'',nombre:''}),items:load('items',[]),audits:load('audits',{}),outbox:load('outbox',[]),last:load('last',0)};
+let seq=S.outbox.reduce((m,o)=>Math.max(m,o.s||0),0),flushing=false,again=false,flushT=null,live=false,lastErr='';
+let view='list',curId=null,filtro='',filtroEst='todas',notasT=null,instEv=null;
+const obsT={};
+
+/* ----- datos que vienen en el link (servidor y código) ----- */
+{const P=new URLSearchParams(location.search);const api=P.get('api'),cod=P.get('codigo');
+ if(api&&/^https:\/\/script\.google(usercontent)?\.com\//.test(api))S.cfg.api=api;if(cod)S.cfg.codigo=cod.trim();
+ if(api||cod){store('cfg',S.cfg);history.replaceState(null,'',location.pathname)}}
+
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const fdate=f=>/^\d{4}-\d{2}-\d{2}/.test(f||'')?f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(0,4):'';
+const ftime=ms=>ms?new Date(ms).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+const lvl=p=>p==null?'na':p>=80?'ok':p>=60?'mid':'bad';
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const persist=()=>{store('audits',S.audits);store('outbox',S.outbox)};
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),3600)}
+function ask(txt,okTxt,fn){$('#mtxt').textContent=txt;$('#mcopy').style.display='none';$('#mok').style.display='';$('#mok').textContent=okTxt;$('#mno').textContent='Cancelar';$('#modal').classList.add('on');$('#mok').onclick=()=>{$('#modal').classList.remove('on');fn()}}
+function showCopy(t,msg){$('#mtxt').textContent=msg||'Copiá este texto:';const m=$('#mcopy');m.style.display='';m.value=t;$('#mok').style.display='none';$('#mno').textContent='Cerrar';$('#modal').classList.add('on');setTimeout(()=>m.select(),50)}
+$('#mno').onclick=()=>$('#modal').classList.remove('on');
+
+function score(secs,resp){let tp=0,tm=0,answered=0,total=0;const out=secs.map(s=>{let p=0,m=0,n=0;s.items.forEach(it=>{total++;const v=resp[it.id]&&resp[it.id].v;if(!v||!LV[v])return;answered++;n++;if(LV[v].p==null)return;p+=LV[v].p;m+=10});tp+=p;tm+=m;return{pct:m?Math.round(p/m*100):null,n,tot:s.items.length}});return{secs:out,pct:tm?Math.round(tp/tm*100):null,answered,total}}
+const pendingFor=id=>S.outbox.some(o=>o.t!=='del'&&(o.id===id||o.aid===id));
+
+/* ====================== cola de envío ====================== */
+function enqueue(key,op){op.k=key;op.s=++seq;const i=S.outbox.findIndex(o=>o.k===key);if(i>=0)S.outbox[i]=op;else S.outbox.push(op);persist();paintSync();flushSoon()}
+function flushSoon(ms=600){clearTimeout(flushT);flushT=setTimeout(()=>sync(false),ms)}
+async function req(url,opt,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{...opt,signal:c.signal});const j=await r.json();return j}finally{clearTimeout(t)}}
+async function sync(manual){
+ if(!S.cfg.api||!S.cfg.codigo)return;
+ if(flushing){again=true;if(manual)toast('Enviando…');return}
+ flushing=true;again=false;paintSync();let ok=true;
+ try{
+  while(S.outbox.length){const batch=S.outbox.slice(0,150);const sent=batch.map(o=>[o.k,o.s]);
+   const j=await req(S.cfg.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({codigo:S.cfg.codigo,ops:batch.map(({k,s,...o})=>o)})},30000);
+   if(!j||!j.ok){lastErr=j&&j.error==='codigo'?'codigo':'servidor';throw new Error(lastErr)}
+   S.outbox=S.outbox.filter(o=>!sent.some(([k,s])=>k===o.k&&s===o.s));persist()}
+  const j=await req(S.cfg.api+(S.cfg.api.includes('?')?'&':'?')+'codigo='+encodeURIComponent(S.cfg.codigo)+'&t='+Date.now(),{},30000);
+  if(!j||!j.ok){lastErr=j&&j.error==='codigo'?'codigo':'servidor';throw new Error(lastErr)}
+  merge(j);live=true;lastErr='';S.last=Date.now();store('last',S.last);
+ }catch(e){ok=false;live=false;if(!lastErr||e.name==='AbortError'||e instanceof TypeError)lastErr='señal'}
+ flushing=false;paintSync();refresh();
+ if(manual){if(ok)toast(S.outbox.length?'Enviado en parte; el resto sale en un rato.':'Listo: todo guardado y enviado.');
+  else toast(lastErr==='codigo'?'El código de acceso no es válido. Revisalo en Ajustes.':'Sin señal: quedó guardado en el teléfono. Se envía solo cuando haya señal.')}
+ if(again)flushSoon(0);else if(S.outbox.length&&!ok)flushSoon(20000)}
+function merge(j){
+ if(Array.isArray(j.items)){S.items=j.items;store('items',S.items)}
+ const srv={};(j.auditorias||[]).forEach(a=>srv[a.id]=a);
+ const delPend=new Set(S.outbox.filter(o=>o.t==='del').map(o=>o.id));
+ for(const id in srv){if(delPend.has(id))continue;const s=srv[id],l=S.audits[id];
+  if(!l){S.audits[id]=s;continue}
+  const audPend=S.outbox.some(o=>o.t==='aud'&&o.id===id);
+  if(!audPend&&(s.mod||0)>=(l.mod||0)){const r=l.resp;Object.assign(l,s);l.resp=r}
+  const sr=s.resp||{};for(const it in sr){if(S.outbox.some(o=>o.t==='resp'&&o.aid===id&&o.item===it))continue;if(!l.resp[it]||(sr[it].at||0)>=(l.resp[it].at||0))l.resp[it]=sr[it]}
+  for(const it in l.resp){if(!sr[it]&&!S.outbox.some(o=>o.t==='resp'&&o.aid===id&&o.item===it))delete l.resp[it]}}
+ for(const id in S.audits){if(!srv[id]&&!pendingFor(id))delete S.audits[id]}
+ persist()}
+addEventListener('online',()=>flushSoon(300));
+setInterval(()=>{if(navigator.onLine!==false&&!flushing)sync(false)},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')flushSoon(300)});
+
+function paintSync(){const n=S.outbox.length,c=$('#conn');
+ const txt=n?`${n} cambio${n>1?'s':''} sin enviar${flushing?' · enviando…':''}`:flushing?'Sincronizando…':live?'Todo enviado':(lastErr==='codigo'?'Código inválido':'Sin señal');
+ c.innerHTML=`<span class="dot ${n?'warn':live?'live':''}"></span>${esc(txt)}`;
+ const b=$('#syncmsg');if(b)b.textContent=n?`${n} cambio${n>1?'s':''} guardado${n>1?'s':''} en el teléfono, falta${n>1?'n':''} enviar`:(S.last?'Todo guardado y enviado':'Guardado en el teléfono')}
+
+/* ====================== pantallas ====================== */
+function refresh(){if(view==='list')rows();else if(view==='audit'){if(!S.audits[curId])goList();else paintAudit()}else if(view==='new'&&!app.querySelector('input[name=sec]'))renderNew();else if(view==='ajustes')renderAjustes()}
+function goList(){curId=null;if(location.hash)history.replaceState(null,'',location.pathname);renderList()}
+function list(){return Object.values(S.audits).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.creado||0)-(a.creado||0))}
+function card(a){const sc=score(a.secciones,a.resp||{}),pend=pendingFor(a.id);return `<button class="card" data-id="${esc(a.id)}"><div><strong>${esc(a.est)}</strong>${a.tambo?` · ${esc(a.tambo)}`:''}<span class="meta">${fdate(a.fecha)} · ${esc(a.por||'')} · ${sc.answered}/${sc.total} ítems</span></div><div class="pill ${lvl(sc.pct)}">${sc.pct==null?'–':sc.pct+'%'}</div><span class="tag ${pend?'pend':a.estado==='cerrada'?'':'live'}">${pend?'Sin enviar':a.estado==='cerrada'?'Cerrada':'En curso'}</span></button>`}
+function rows(){const el=$('#lista');if(!el)return;const q=filtro.toLowerCase();const rs=list().filter(a=>(filtroEst==='todas'||a.estado===filtroEst)&&(!q||`${a.est} ${a.tambo}`.toLowerCase().includes(q)));
+ el.innerHTML=rs.length?rs.map(card).join(''):`<p class="empty">${Object.keys(S.audits).length?'Ninguna auditoría coincide con la búsqueda.':S.last?'Todavía no hay auditorías. Tocá “Nueva auditoría”.':'Conectate una vez con señal para bajar los ítems y las auditorías.'}</p>`}
+function renderList(){view='list';
+ app.innerHTML=`<section class="tools"><button class="btn pri" data-act="nueva">+ Nueva auditoría</button>
+ <input id="q" type="search" placeholder="Buscar establecimiento o tambo" value="${esc(filtro)}">
+ <div class="chips">${[['todas','Todas'],['curso','En curso'],['cerrada','Cerradas']].map(([k,t])=>`<button class="chip ${filtroEst===k?'on':''}" data-f="${k}">${t}</button>`).join('')}</div></section><section id="lista"></section>
+ <p style="text-align:center"><button class="link" data-act="ajustes">Ajustes, compartir e instalar</button></p>`;
+ rows();$('#q').oninput=e=>{filtro=e.target.value;rows()}}
+
+function renderNew(){view='new';const ests=[...new Set(Object.values(S.audits).map(a=>a.est).filter(Boolean))];
+ const secs=[];S.items.forEach(i=>{let s=secs.find(x=>x.nombre===i.seccion);if(!s)secs.push(s={nombre:i.seccion,items:[]});s.items.push({id:i.id,t:i.t})});
+ app.innerHTML=`<button class="back" data-act="back">← Auditorías</button><h1>Nueva auditoría</h1>
+ <form id="nf" class="form"><label>Establecimiento<input name="est" required list="ests" autocomplete="off" placeholder="Ej.: La Laguna"></label><datalist id="ests">${ests.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
+ <label>Tambo / sector <span class="opt">(opcional)</span><input name="tambo" placeholder="Ej.: Tambo 2"></label>
+ <label>Fecha<input name="fecha" type="date" required value="${today()}"></label>
+ <fieldset><legend>Qué se audita</legend>${secs.length?secs.map((s,i)=>`<label class="chk"><input type="checkbox" name="sec" value="${i}" checked>${esc(s.nombre)} <span class="opt">${s.items.length} ítems</span></label>`).join(''):'<p class="meta">Todavía no bajaron los ítems. Abrí la app una vez con señal.</p>'}</fieldset>
+ <button class="btn pri" ${secs.length?'':'disabled'}>Empezar auditoría</button></form>`;
+ $('#nf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const sel=f.getAll('sec').map(Number);
+  const sc=secs.filter((s,i)=>sel.includes(i)).map((s,i)=>({id:'s'+i,nombre:s.nombre,items:s.items}));if(!sc.length)return toast('Elegí al menos una sección.');
+  const now=Date.now(),a={id:rid(),est:String(f.get('est')).trim(),tambo:String(f.get('tambo')||'').trim(),fecha:String(f.get('fecha')),estado:'curso',notas:'',por:S.cfg.nombre,creado:now,mod:now,secciones:sc,resp:{}};
+  if(!a.est)return;S.audits[a.id]=a;saveAud(a);openAudit(a.id)}}
+function saveAud(a){a.mod=Date.now();const{resp,...m}=a;enqueue('a:'+a.id,{t:'aud',...m})}
+
+function openAudit(id){curId=id;view='audit';history.replaceState(null,'','#a-'+id);renderAudit();scrollTo(0,0)}
+function renderAudit(){const a=S.audits[curId];if(!a)return goList();const ro=a.estado==='cerrada';
+ app.innerHTML=`<button class="back" data-act="back">← Auditorías</button>
+ <section class="head"><div><h1>${esc(a.est)}${a.tambo?` <span>· ${esc(a.tambo)}</span>`:''}</h1><p class="meta">${fdate(a.fecha)} · iniciada por ${esc(a.por||'')} · ${ro?'cerrada':'en curso'}</p></div><div class="score na" id="score"></div></section>
+ <div class="bars" id="bars"></div>
+ <nav class="secnav">${a.secciones.map(s=>`<button class="chip" data-go="${esc(s.id)}">${esc(s.nombre)}</button>`).join('')}<button class="chip" data-go="notas">Notas</button></nav>
+ ${a.secciones.map(s=>`<section class="sec" data-sec="${esc(s.id)}"><h2>${esc(s.nombre)} <span class="pill na" data-spct="${esc(s.id)}">–</span></h2>${s.items.map(it=>`<div class="item" data-item="${esc(it.id)}"><p class="itxt">${esc(it.t)}</p><div class="lv">${Object.entries(LV).map(([k,v])=>`<button class="lvb ${v.c}" data-v="${k}" aria-pressed="false" ${ro?'disabled':''}>${v.t}</button>`).join('')}</div><input class="obs" placeholder="Observación (opcional)" ${ro?'disabled':''}><p class="by"></p></div>`).join('')}</section>`).join('')}
+ <section class="sec" data-sec="notas"><h2>Notas generales</h2><textarea id="notas" rows="4" ${ro?'disabled':''} placeholder="Acuerdos con el encargado, próximos pasos…"></textarea></section>
+ <section class="actions"><button class="btn" data-act="copy">Compartir resumen</button><button class="btn" data-act="estado">${ro?'Reabrir':'Cerrar auditoría'}</button><button class="btn danger" data-act="del">Eliminar</button></section>
+ <div class="syncbar"><div class="in"><span id="syncmsg"></span><button class="btn pri" data-act="save">Guardar y enviar</button></div></div>`;
+ $('#notas').value=a.notas||'';$('#notas').oninput=e=>{a.notas=e.target.value;store('audits',S.audits);clearTimeout(notasT);notasT=setTimeout(()=>saveAud(a),800)};
+ paintAudit()}
+function paintAudit(){const a=S.audits[curId];if(!a||!$('#score'))return;
+ if((a.estado==='cerrada')!==!!app.querySelector('.lvb:disabled'))return renderAudit();
+ a.secciones.forEach(s=>s.items.forEach(it=>{const el=app.querySelector(`[data-item="${CSS.escape(it.id)}"]`);if(!el)return;const r=a.resp[it.id]||{};
+  el.querySelectorAll('.lvb').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===r.v)));
+  const ob=el.querySelector('.obs');if(document.activeElement!==ob&&!(it.id in obsT))ob.value=r.obs||'';
+  el.querySelector('.by').textContent=r.by&&(r.v||r.obs)?`${r.by} · ${ftime(r.at)}`:''}));
+ const sc=score(a.secciones,a.resp);const S2=$('#score');S2.className='score '+lvl(sc.pct);S2.innerHTML=`<b>${sc.pct==null?'–':sc.pct+'%'}</b><small>${sc.answered}/${sc.total} ítems</small>`;
+ $('#bars').innerHTML=a.secciones.map((s,i)=>{const x=sc.secs[i];return `<div class="bar"><span>${esc(s.nombre)}</span><span class="tr ${lvl(x.pct)}"><i style="width:${x.pct||0}%"></i></span><span class="v">${x.pct==null?'–':x.pct+'%'}</span></div>`}).join('');
+ a.secciones.forEach((s,i)=>{const e=app.querySelector(`[data-spct="${CSS.escape(s.id)}"]`);if(e){const x=sc.secs[i];e.className='pill '+lvl(x.pct);e.textContent=(x.pct==null?'–':x.pct+'%')+` · ${x.n}/${x.tot}`}});
+ if(document.activeElement!==$('#notas'))$('#notas').value=a.notas||'';paintSync()}
+function setResp(a,itemId,patch){const r={...(a.resp[itemId]||{}),...patch,by:S.cfg.nombre,at:Date.now()};
+ if(!r.v&&!r.obs)delete a.resp[itemId];else a.resp[itemId]=r;
+ let sec,txt;a.secciones.forEach(s=>s.items.forEach(it=>{if(it.id===itemId){sec=s.nombre;txt=it.t}}));
+ enqueue('r:'+a.id+':'+itemId,{t:'resp',aid:a.id,item:itemId,sec,txt,est:a.est,fecha:a.fecha,v:r.v||null,obs:r.obs||'',by:r.by,at:r.at});paintAudit()}
+function resumenTxt(a){const sc=score(a.secciones,a.resp),dot={ok:'🟢',mid:'🟡',bad:'🔴',na:'⚪'};
+ const L=[`Auditoría de campo – ${a.est}${a.tambo?' · '+a.tambo:''}`,`Fecha: ${fdate(a.fecha)}`,`Cumplimiento general: ${sc.pct==null?'sin datos':sc.pct+'%'} (${sc.answered}/${sc.total} ítems evaluados)`,''];
+ a.secciones.forEach((s,i)=>{const x=sc.secs[i];L.push(`${dot[lvl(x.pct)]} ${s.nombre}: ${x.pct==null?'–':x.pct+'%'}`);
+  s.items.forEach(it=>{const r=a.resp[it.id];if(r&&(r.v==='m'||r.v==='r'||r.obs))L.push(`   ${r.v?dot[LV[r.v].c]:'•'} ${it.t}${r.obs?' — '+r.obs:''}`)});L.push('')});
+ if(a.notas)L.push('Notas: '+a.notas);return L.join('\n').trim()}
+
+function shareLink(){return location.origin+location.pathname+'?api='+encodeURIComponent(S.cfg.api)+'&codigo='+encodeURIComponent(S.cfg.codigo)}
+function renderAjustes(){view='ajustes';const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),inst=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ app.innerHTML=`<button class="back" data-act="back">← Auditorías</button><h1>Ajustes</h1>
+ <form id="af" class="box2"><label style="display:grid;gap:6px;font-weight:700">Tu nombre<input name="nombre" required value="${esc(S.cfg.nombre)}"></label>
+ <label style="display:grid;gap:6px;font-weight:700">Código de acceso<input name="codigo" required value="${esc(S.cfg.codigo)}" autocapitalize="characters"></label>
+ <details><summary class="opt">Servidor (lo trae el link)</summary><input name="api" value="${esc(S.cfg.api)}" placeholder="https://script.google.com/macros/s/…/exec"></details>
+ <button class="btn pri">Guardar</button></form>
+ <div class="box2"><h2 style="margin:0">Estado</h2><p class="meta">${S.outbox.length?`${S.outbox.length} cambios sin enviar.`:'No hay cambios pendientes.'} ${S.last?'Última sincronización: '+esc(ftime(S.last))+'.':'Todavía no sincronizó.'}</p><button class="btn" data-act="sync">Sincronizar ahora</button></div>
+ <div class="box2"><h2 style="margin:0">Pasarle la app a un compañero</h2><p class="meta">Mandale este link. Al abrirlo ya queda con el servidor y el código; solo pone su nombre.</p><button class="btn pri" data-act="sharelink" ${S.cfg.api&&S.cfg.codigo?'':'disabled'}>Compartir link</button></div>
+ <div class="box2"><h2 style="margin:0">Instalar en el celular</h2>${inst?'<p class="meta">Ya está instalada. Abre sin señal desde el ícono.</p>':instEv?'<button class="btn pri" data-act="instalar">Instalar</button>':ios?'<p class="meta">En Safari: botón Compartir (cuadrado con flecha) → <b>Agregar a inicio</b>.</p>':'<p class="meta">En Chrome: menú ⋮ → <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</p>'}<p class="meta">Una vez instalada abre aunque no haya nada de señal.</p></div>`;
+ $('#af').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const api=String(f.get('api')||'').trim();
+  if(api&&!/^https:\/\/script\.google(usercontent)?\.com\//.test(api))return toast('La dirección del servidor no es de Google Apps Script.');
+  S.cfg={nombre:String(f.get('nombre')).trim(),codigo:String(f.get('codigo')).trim(),api};store('cfg',S.cfg);toast('Guardado.');sync(true)}}
+function renderSetup(){view='setup';app.innerHTML=`<h1>Bienvenida/o</h1><p class="meta" style="margin-bottom:12px">Para empezar completá tu nombre${S.cfg.codigo?'':' y el código de acceso que te pasaron'}.</p>
+ <form id="sf" class="form"><label>Tu nombre<input name="nombre" required autocomplete="name" placeholder="Así aparece en lo que cargás"></label>
+ ${S.cfg.codigo?'':'<label>Código de acceso<input name="codigo" required autocapitalize="characters"></label>'}
+ ${S.cfg.api?'':'<label>Servidor <span class="opt">(si no viniste por el link)</span><input name="api" required placeholder="https://script.google.com/macros/s/…/exec"></label>'}
+ <button class="btn pri">Entrar</button></form>`;
+ $('#sf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);S.cfg.nombre=String(f.get('nombre')).trim();if(f.has('codigo'))S.cfg.codigo=String(f.get('codigo')).trim();
+  if(f.has('api')){const api=String(f.get('api')).trim();if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(api))return toast('La dirección del servidor no es de Google Apps Script.');S.cfg.api=api}
+  store('cfg',S.cfg);renderList();sync(true)}}
+
+/* ====================== eventos ====================== */
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.f){filtroEst=t.dataset.f;return renderList()}
+ if(t.classList.contains('card'))return openAudit(t.dataset.id);
+ if(t.dataset.go){const s=app.querySelector(`[data-sec="${CSS.escape(t.dataset.go)}"]`);if(s)s.scrollIntoView({behavior:'smooth'});return}
+ const a=S.audits[curId];
+ if(t.classList.contains('lvb')&&a){const id=t.closest('.item').dataset.item,cur=(a.resp[id]||{}).v;return setResp(a,id,{v:cur===t.dataset.v?null:t.dataset.v})}
+ const act=t.dataset.act;if(!act)return;
+ if(act==='nueva')return renderNew();if(act==='back')return goList();if(act==='ajustes')return renderAjustes();
+ if(act==='sync')return sync(true);
+ if(act==='save'){for(const k in obsT){clearTimeout(obsT[k]);obsT[k]()}if(notasT&&a){clearTimeout(notasT);notasT=null;saveAud(a)}return sync(true)}
+ if(act==='copy'&&a){const tx=resumenTxt(a);if(navigator.share)navigator.share({text:tx}).catch(()=>{});else navigator.clipboard.writeText(tx).then(()=>toast('Resumen copiado.')).catch(()=>showCopy(tx));return}
+ if(act==='estado'&&a){const ce=a.estado==='cerrada';return ask(ce?'¿Reabrir la auditoría para seguir cargando?':'¿Cerrar la auditoría? Queda en solo lectura (se puede reabrir).',ce?'Reabrir':'Cerrar',()=>{a.estado=ce?'curso':'cerrada';store('audits',S.audits);saveAud(a);renderAudit()})}
+ if(act==='del'&&a)return ask(`¿Eliminar la auditoría de ${a.est}${a.tambo?' · '+a.tambo:''} (${fdate(a.fecha)})? Se borra para todos y no se puede deshacer.`,'Eliminar',()=>{const id=a.id;S.outbox=S.outbox.filter(o=>o.id!==id&&o.aid!==id);delete S.audits[id];enqueue('d:'+id,{t:'del',id});goList();toast('Auditoría eliminada.')});
+ if(act==='sharelink'){const l=shareLink();if(navigator.share)navigator.share({title:'Auditoría de campo',text:'App de auditoría de campo APSAVET. Abrila, poné tu nombre e instalala en el celular:',url:l}).catch(()=>{});else navigator.clipboard.writeText(l).then(()=>toast('Link copiado.')).catch(()=>showCopy(l,'Copiá el link y mandáselo:'));return}
+ if(act==='instalar'&&instEv){instEv.prompt();instEv=null;return}
+});
+document.addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('obs'))return;const a=S.audits[curId];if(!a)return;const id=t.closest('.item').dataset.item;clearTimeout(obsT[id]);
+ const fire=()=>{delete obsT[id];setResp(a,id,{obs:t.value})};obsT[id]=fire;setTimeout(()=>{if(obsT[id]===fire)fire()},800)});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(view==='ajustes')renderAjustes()});
+
+/* ====================== inicio ====================== */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+paintSync();
+if(!S.cfg.nombre||!S.cfg.codigo||!S.cfg.api)renderSetup();
+else{const m=location.hash.match(/^#a-([A-Za-z0-9]+)$/);if(m&&S.audits[m[1]])openAudit(m[1]);else renderList();sync(false)}
+}
+</script>
+</body>
+</html>
