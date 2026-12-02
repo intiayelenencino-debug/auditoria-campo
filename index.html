@@ -85,7 +85,7 @@ const K='aud-';
 const load=(k,d)=>{try{const v=localStorage.getItem(K+k);return v?JSON.parse(v):d}catch(e){return d}};
 let lsWarned=false;
 const store=(k,v)=>{try{localStorage.setItem(K+k,JSON.stringify(v))}catch(e){if(!lsWarned){lsWarned=true;toast('El teléfono no tiene lugar para guardar. Liberá espacio.')}}};
-const S={cfg:load('cfg',{api:'',codigo:'',nombre:''}),items:load('items',[]),audits:load('audits',{}),outbox:load('outbox',[]),last:load('last',0)};
+const S={cfg:load('cfg',{api:'',codigo:'',nombre:''}),items:load('items',[]),areas:load('areas',['Secas','Preparto','Ordeño']),audits:load('audits',{}),outbox:load('outbox',[]),last:load('last',0)};
 let seq=S.outbox.reduce((m,o)=>Math.max(m,o.s||0),0),flushing=false,again=false,flushT=null,live=false,lastErr='';
 let view='list',curId=null,filtro='',filtroEst='todas',notasT=null,instEv=null;
 const obsT={};
@@ -107,6 +107,8 @@ function showCopy(t,msg){$('#mtxt').textContent=msg||'Copiá este texto:';const 
 $('#mno').onclick=()=>$('#modal').classList.remove('on');
 
 function score(secs,resp){let tp=0,tm=0,answered=0,total=0;const out=secs.map(s=>{let p=0,m=0,n=0;s.items.forEach(it=>{total++;const v=resp[it.id]&&resp[it.id].v;if(!v||!LV[v])return;answered++;n++;if(LV[v].p==null)return;p+=LV[v].p;m+=10});tp+=p;tm+=m;return{pct:m?Math.round(p/m*100):null,n,tot:s.items.length}});return{secs:out,pct:tm?Math.round(tp/tm*100):null,answered,total}}
+const pideArea=secs=>secs.some(s=>/ambiente/i.test(s.nombre));
+const lugar=a=>[a.tambo,a.area,a.rodeo].filter(Boolean).map(esc).join(' · ');
 const pendingFor=id=>S.outbox.some(o=>o.t!=='del'&&(o.id===id||o.aid===id));
 
 /* ====================== cola de envío ====================== */
@@ -132,6 +134,7 @@ async function sync(manual){
  if(again)flushSoon(0);else if(S.outbox.length&&!ok)flushSoon(20000)}
 function merge(j){
  if(Array.isArray(j.items)){S.items=j.items;store('items',S.items)}
+ if(Array.isArray(j.areas)&&j.areas.length){S.areas=j.areas;store('areas',S.areas)}
  const srv={};(j.auditorias||[]).forEach(a=>srv[a.id]=a);
  const delPend=new Set(S.outbox.filter(o=>o.t==='del').map(o=>o.id));
  for(const id in srv){if(delPend.has(id))continue;const s=srv[id],l=S.audits[id];
@@ -155,12 +158,12 @@ function paintSync(){const n=S.outbox.length,c=$('#conn');
 function refresh(){if(view==='list')rows();else if(view==='audit'){if(!S.audits[curId])goList();else paintAudit()}else if(view==='new'&&!app.querySelector('input[name=sec]'))renderNew();else if(view==='ajustes')renderAjustes()}
 function goList(){curId=null;if(location.hash)history.replaceState(null,'',location.pathname);renderList()}
 function list(){return Object.values(S.audits).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.creado||0)-(a.creado||0))}
-function card(a){const sc=score(a.secciones,a.resp||{}),pend=pendingFor(a.id);return `<button class="card" data-id="${esc(a.id)}"><div><strong>${esc(a.est)}</strong>${a.tambo?` · ${esc(a.tambo)}`:''}<span class="meta">${fdate(a.fecha)} · ${esc(a.por||'')} · ${sc.answered}/${sc.total} ítems</span></div><div class="pill ${lvl(sc.pct)}">${sc.pct==null?'–':sc.pct+'%'}</div><span class="tag ${pend?'pend':a.estado==='cerrada'?'':'live'}">${pend?'Sin enviar':a.estado==='cerrada'?'Cerrada':'En curso'}</span></button>`}
-function rows(){const el=$('#lista');if(!el)return;const q=filtro.toLowerCase();const rs=list().filter(a=>(filtroEst==='todas'||a.estado===filtroEst)&&(!q||`${a.est} ${a.tambo}`.toLowerCase().includes(q)));
+function card(a){const sc=score(a.secciones,a.resp||{}),pend=pendingFor(a.id);return `<button class="card" data-id="${esc(a.id)}"><div><strong>${esc(a.est)}</strong>${lugar(a)?` · ${lugar(a)}`:''}<span class="meta">${fdate(a.fecha)} · ${esc(a.por||'')} · ${sc.answered}/${sc.total} ítems</span></div><div class="pill ${lvl(sc.pct)}">${sc.pct==null?'–':sc.pct+'%'}</div><span class="tag ${pend?'pend':a.estado==='cerrada'?'':'live'}">${pend?'Sin enviar':a.estado==='cerrada'?'Cerrada':'En curso'}</span></button>`}
+function rows(){const el=$('#lista');if(!el)return;const q=filtro.toLowerCase();const rs=list().filter(a=>(filtroEst==='todas'||a.estado===filtroEst)&&(!q||`${a.est} ${a.tambo} ${a.area||''} ${a.rodeo||''}`.toLowerCase().includes(q)));
  el.innerHTML=rs.length?rs.map(card).join(''):`<p class="empty">${Object.keys(S.audits).length?'Ninguna auditoría coincide con la búsqueda.':S.last?'Todavía no hay auditorías. Tocá “Nueva auditoría”.':'Conectate una vez con señal para bajar los ítems y las auditorías.'}</p>`}
 function renderList(){view='list';
  app.innerHTML=`<section class="tools"><button class="btn pri" data-act="nueva">+ Nueva auditoría</button>
- <input id="q" type="search" placeholder="Buscar establecimiento o tambo" value="${esc(filtro)}">
+ <input id="q" type="search" placeholder="Buscar establecimiento, tambo o rodeo" value="${esc(filtro)}">
  <div class="chips">${[['todas','Todas'],['curso','En curso'],['cerrada','Cerradas']].map(([k,t])=>`<button class="chip ${filtroEst===k?'on':''}" data-f="${k}">${t}</button>`).join('')}</div></section><section id="lista"></section>
  <p style="text-align:center"><button class="link" data-act="ajustes">Ajustes, compartir e instalar</button></p>`;
  rows();$('#q').oninput=e=>{filtro=e.target.value;rows()}}
@@ -169,20 +172,28 @@ function renderNew(){view='new';const ests=[...new Set(Object.values(S.audits).m
  const secs=[];S.items.forEach(i=>{let s=secs.find(x=>x.nombre===i.seccion);if(!s)secs.push(s={nombre:i.seccion,items:[]});s.items.push({id:i.id,t:i.t})});
  app.innerHTML=`<button class="back" data-act="back">← Auditorías</button><h1>Nueva auditoría</h1>
  <form id="nf" class="form"><label>Establecimiento<input name="est" required list="ests" autocomplete="off" placeholder="Ej.: La Laguna"></label><datalist id="ests">${ests.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
- <label>Tambo / sector <span class="opt">(opcional)</span><input name="tambo" placeholder="Ej.: Tambo 2"></label>
+ <label>Tambo <span class="opt">(opcional)</span><input name="tambo" placeholder="Ej.: Tambo 2"></label>
  <label>Fecha<input name="fecha" type="date" required value="${today()}"></label>
  <fieldset><legend>Qué se audita</legend>${secs.length?secs.map((s,i)=>`<label class="chk"><input type="checkbox" name="sec" value="${i}" checked>${esc(s.nombre)} <span class="opt">${s.items.length} ítems</span></label>`).join(''):'<p class="meta">Todavía no bajaron los ítems. Abrí la app una vez con señal.</p>'}</fieldset>
+ <div id="arearod" class="form" style="padding:0;border:0;display:none"><fieldset><legend>Área</legend><div class="chips">${S.areas.map(x=>`<label class="chip" style="display:inline-flex;align-items:center;gap:8px"><input type="radio" name="area" value="${esc(x)}" style="width:20px;height:20px;min-height:0">${esc(x)}</label>`).join('')}</div></fieldset>
+ <label>Rodeo / corral<input name="rodeo" list="rodeos" autocomplete="off" placeholder="Ej.: Corral 3, Rodeo 1"></label><datalist id="rodeos"></datalist></div>
  <button class="btn pri" ${secs.length?'':'disabled'}>Empezar auditoría</button></form>`;
+ const nfEl=$('#nf'),ar=$('#arearod');
+ const upd=()=>{const sel=[...nfEl.querySelectorAll('input[name=sec]:checked')].map(c=>secs[+c.value]);const on=pideArea(sel);ar.style.display=on?'grid':'none';
+  const e=nfEl.querySelector('[name=est]').value.trim().toLowerCase(),ar2=(nfEl.querySelector('input[name=area]:checked')||{}).value;
+  $('#rodeos').innerHTML=[...new Set(Object.values(S.audits).filter(a=>a.rodeo&&(!e||a.est.toLowerCase()===e)&&(!ar2||a.area===ar2)).map(a=>a.rodeo))].map(r=>`<option value="${esc(r)}">`).join('')};
+ nfEl.addEventListener('change',upd);nfEl.querySelector('[name=est]').addEventListener('input',upd);upd();
  $('#nf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const sel=f.getAll('sec').map(Number);
   const sc=secs.filter((s,i)=>sel.includes(i)).map((s,i)=>({id:'s'+i,nombre:s.nombre,items:s.items}));if(!sc.length)return toast('Elegí al menos una sección.');
-  const now=Date.now(),a={id:rid(),est:String(f.get('est')).trim(),tambo:String(f.get('tambo')||'').trim(),fecha:String(f.get('fecha')),estado:'curso',notas:'',por:S.cfg.nombre,creado:now,mod:now,secciones:sc,resp:{}};
+  let area='',rodeo='';if(pideArea(sc)){area=String(f.get('area')||'');rodeo=String(f.get('rodeo')||'').trim();if(!area)return toast('Elegí el área: '+S.areas.join(', ')+'.');if(!rodeo)return toast('Escribí qué rodeo o corral vas a auditar.')}
+  const now=Date.now(),a={id:rid(),est:String(f.get('est')).trim(),tambo:String(f.get('tambo')||'').trim(),area,rodeo,fecha:String(f.get('fecha')),estado:'curso',notas:'',por:S.cfg.nombre,creado:now,mod:now,secciones:sc,resp:{}};
   if(!a.est)return;S.audits[a.id]=a;saveAud(a);openAudit(a.id)}}
 function saveAud(a){a.mod=Date.now();const{resp,...m}=a;enqueue('a:'+a.id,{t:'aud',...m})}
 
 function openAudit(id){curId=id;view='audit';history.replaceState(null,'','#a-'+id);renderAudit();scrollTo(0,0)}
 function renderAudit(){const a=S.audits[curId];if(!a)return goList();const ro=a.estado==='cerrada';
  app.innerHTML=`<button class="back" data-act="back">← Auditorías</button>
- <section class="head"><div><h1>${esc(a.est)}${a.tambo?` <span>· ${esc(a.tambo)}</span>`:''}</h1><p class="meta">${fdate(a.fecha)} · iniciada por ${esc(a.por||'')} · ${ro?'cerrada':'en curso'}</p></div><div class="score na" id="score"></div></section>
+ <section class="head"><div><h1>${esc(a.est)}${lugar(a)?` <span>· ${lugar(a)}</span>`:''}</h1><p class="meta">${fdate(a.fecha)} · iniciada por ${esc(a.por||'')} · ${ro?'cerrada':'en curso'}</p></div><div class="score na" id="score"></div></section>
  <div class="bars" id="bars"></div>
  <nav class="secnav">${a.secciones.map(s=>`<button class="chip" data-go="${esc(s.id)}">${esc(s.nombre)}</button>`).join('')}<button class="chip" data-go="notas">Notas</button></nav>
  ${a.secciones.map(s=>`<section class="sec" data-sec="${esc(s.id)}"><h2>${esc(s.nombre)} <span class="pill na" data-spct="${esc(s.id)}">–</span></h2>${s.items.map(it=>`<div class="item" data-item="${esc(it.id)}"><p class="itxt">${esc(it.t)}</p><div class="lv">${Object.entries(LV).map(([k,v])=>`<button class="lvb ${v.c}" data-v="${k}" aria-pressed="false" ${ro?'disabled':''}>${v.t}</button>`).join('')}</div><input class="obs" placeholder="Observación (opcional)" ${ro?'disabled':''}><p class="by"></p></div>`).join('')}</section>`).join('')}
@@ -204,9 +215,9 @@ function paintAudit(){const a=S.audits[curId];if(!a||!$('#score'))return;
 function setResp(a,itemId,patch){const r={...(a.resp[itemId]||{}),...patch,by:S.cfg.nombre,at:Date.now()};
  if(!r.v&&!r.obs)delete a.resp[itemId];else a.resp[itemId]=r;
  let sec,txt;a.secciones.forEach(s=>s.items.forEach(it=>{if(it.id===itemId){sec=s.nombre;txt=it.t}}));
- enqueue('r:'+a.id+':'+itemId,{t:'resp',aid:a.id,item:itemId,sec,txt,est:a.est,fecha:a.fecha,v:r.v||null,obs:r.obs||'',by:r.by,at:r.at});paintAudit()}
+ enqueue('r:'+a.id+':'+itemId,{t:'resp',aid:a.id,item:itemId,sec,txt,est:a.est,fecha:a.fecha,area:a.area||'',rodeo:a.rodeo||'',v:r.v||null,obs:r.obs||'',by:r.by,at:r.at});paintAudit()}
 function resumenTxt(a){const sc=score(a.secciones,a.resp),dot={ok:'🟢',mid:'🟡',bad:'🔴',na:'⚪'};
- const L=[`Auditoría de campo – ${a.est}${a.tambo?' · '+a.tambo:''}`,`Fecha: ${fdate(a.fecha)}`,`Cumplimiento general: ${sc.pct==null?'sin datos':sc.pct+'%'} (${sc.answered}/${sc.total} ítems evaluados)`,''];
+ const L=[`Auditoría de campo – ${[a.est,a.tambo,a.area,a.rodeo].filter(Boolean).join(' · ')}`,`Fecha: ${fdate(a.fecha)}`,`Cumplimiento general: ${sc.pct==null?'sin datos':sc.pct+'%'} (${sc.answered}/${sc.total} ítems evaluados)`,''];
  a.secciones.forEach((s,i)=>{const x=sc.secs[i];L.push(`${dot[lvl(x.pct)]} ${s.nombre}: ${x.pct==null?'–':x.pct+'%'}`);
   s.items.forEach(it=>{const r=a.resp[it.id];if(r&&(r.v==='m'||r.v==='r'||r.obs))L.push(`   ${r.v?dot[LV[r.v].c]:'•'} ${it.t}${r.obs?' — '+r.obs:''}`)});L.push('')});
  if(a.notas)L.push('Notas: '+a.notas);return L.join('\n').trim()}
@@ -246,7 +257,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(act==='save'){for(const k in obsT){clearTimeout(obsT[k]);obsT[k]()}if(notasT&&a){clearTimeout(notasT);notasT=null;saveAud(a)}return sync(true)}
  if(act==='copy'&&a){const tx=resumenTxt(a);if(navigator.share)navigator.share({text:tx}).catch(()=>{});else navigator.clipboard.writeText(tx).then(()=>toast('Resumen copiado.')).catch(()=>showCopy(tx));return}
  if(act==='estado'&&a){const ce=a.estado==='cerrada';return ask(ce?'¿Reabrir la auditoría para seguir cargando?':'¿Cerrar la auditoría? Queda en solo lectura (se puede reabrir).',ce?'Reabrir':'Cerrar',()=>{a.estado=ce?'curso':'cerrada';store('audits',S.audits);saveAud(a);renderAudit()})}
- if(act==='del'&&a)return ask(`¿Eliminar la auditoría de ${a.est}${a.tambo?' · '+a.tambo:''} (${fdate(a.fecha)})? Se borra para todos y no se puede deshacer.`,'Eliminar',()=>{const id=a.id;S.outbox=S.outbox.filter(o=>o.id!==id&&o.aid!==id);delete S.audits[id];enqueue('d:'+id,{t:'del',id});goList();toast('Auditoría eliminada.')});
+ if(act==='del'&&a)return ask(`¿Eliminar la auditoría de ${[a.est,a.tambo,a.area,a.rodeo].filter(Boolean).join(' · ')} (${fdate(a.fecha)})? Se borra para todos y no se puede deshacer.`,'Eliminar',()=>{const id=a.id;S.outbox=S.outbox.filter(o=>o.id!==id&&o.aid!==id);delete S.audits[id];enqueue('d:'+id,{t:'del',id});goList();toast('Auditoría eliminada.')});
  if(act==='sharelink'){const l=shareLink();if(navigator.share)navigator.share({title:'Auditoría de campo',text:'App de auditoría de campo APSAVET. Abrila, poné tu nombre e instalala en el celular:',url:l}).catch(()=>{});else navigator.clipboard.writeText(l).then(()=>toast('Link copiado.')).catch(()=>showCopy(l,'Copiá el link y mandáselo:'));return}
  if(act==='instalar'&&instEv){instEv.prompt();instEv=null;return}
 });
