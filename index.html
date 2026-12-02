@@ -62,6 +62,8 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px;displ
 .chk{display:flex!important;align-items:center;gap:10px;min-height:44px;font-weight:600!important}.chk input{width:22px;height:22px;min-height:0}
 .syncbar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px max(4vw,14px) calc(10px + env(safe-area-inset-bottom));z-index:5}
 .syncbar .in{max-width:760px;margin:0 auto;display:flex;gap:12px;align-items:center;justify-content:space-between}.syncbar span{font-size:14px;color:var(--mut)}
+.ar{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px}.ar:first-child{margin-top:0}
+.corr{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;padding:8px 12px;margin-bottom:6px;background:var(--bg);border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer;text-align:left}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#bbb;margin-right:6px}.dot.live{background:#6cc596}.dot.warn{background:#f1cf63}
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#22302a;color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:92vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}#toast.on{opacity:1}
 #modal{position:fixed;inset:0;background:rgba(34,48,42,.35);display:none;align-items:center;justify-content:center;padding:16px;z-index:30}#modal.on{display:flex}
@@ -87,7 +89,7 @@ let lsWarned=false;
 const store=(k,v)=>{try{localStorage.setItem(K+k,JSON.stringify(v))}catch(e){if(!lsWarned){lsWarned=true;toast('El teléfono no tiene lugar para guardar. Liberá espacio.')}}};
 const S={cfg:load('cfg',{api:'',codigo:'',nombre:''}),items:load('items',[]),areas:load('areas',['Secas','Preparto','Ordeño']),audits:load('audits',{}),outbox:load('outbox',[]),last:load('last',0)};
 let seq=S.outbox.reduce((m,o)=>Math.max(m,o.s||0),0),flushing=false,again=false,flushT=null,live=false,lastErr='';
-let view='list',curId=null,filtro='',filtroEst='todas',notasT=null,instEv=null;
+let view='list',curId=null,curCid=null,filtro='',filtroEst='todas',notasT=null,instEv=null;
 const obsT={};
 
 /* ----- datos que vienen en el link (servidor y código) ----- */
@@ -106,9 +108,27 @@ function ask(txt,okTxt,fn){$('#mtxt').textContent=txt;$('#mcopy').style.display=
 function showCopy(t,msg){$('#mtxt').textContent=msg||'Copiá este texto:';const m=$('#mcopy');m.style.display='';m.value=t;$('#mok').style.display='none';$('#mno').textContent='Cerrar';$('#modal').classList.add('on');setTimeout(()=>m.select(),50)}
 $('#mno').onclick=()=>$('#modal').classList.remove('on');
 
-function score(secs,resp){let tp=0,tm=0,answered=0,total=0;const out=secs.map(s=>{let p=0,m=0,n=0;s.items.forEach(it=>{total++;const v=resp[it.id]&&resp[it.id].v;if(!v||!LV[v])return;answered++;n++;if(LV[v].p==null)return;p+=LV[v].p;m+=10});tp+=p;tm+=m;return{pct:m?Math.round(p/m*100):null,n,tot:s.items.length}});return{secs:out,pct:tm?Math.round(tp/tm*100):null,answered,total}}
-const pideArea=secs=>secs.some(s=>/ambiente/i.test(s.nombre));
-const lugar=a=>[a.tambo,a.area,a.rodeo].filter(Boolean).map(esc).join(' · ');
+const AMB=s=>/ambiente/i.test(s.nombre);
+const norm=t=>String(t||'').replace(/\|/g,'-').replace(/\s+/g,' ').trim();
+const cidOf=(area,rodeo)=>norm(area)+'|'+norm(rodeo).toLowerCase();
+const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
+function uniCorr(x,y){const m=new Map();[...(x||[]),...(y||[])].forEach(c=>{if(c&&c.area&&c.rodeo){const k=cidOf(c.area,c.rodeo);if(!m.has(k))m.set(k,{area:norm(c.area),rodeo:norm(c.rodeo)})}});return [...m.values()]}
+function corrales(a){const m=new Map();const add=(area,rodeo)=>{area=norm(area);rodeo=norm(rodeo);if(!area||!rodeo)return;const cid=cidOf(area,rodeo);if(!m.has(cid))m.set(cid,{area,rodeo,cid})};
+ (a.corrales||[]).forEach(c=>add(c.area,c.rodeo));
+ Object.keys(a.resp||{}).forEach(k=>{const p=k.split('|');if(p.length===3)add(p[0],cap(p[1]))});
+ const ix=x=>{const i=S.areas.indexOf(x);return i<0?99:i};
+ return [...m.values()].sort((x,y)=>ix(x.area)-ix(y.area)||x.area.localeCompare(y.area)||x.rodeo.localeCompare(y.rodeo,'es',{numeric:true}))}
+function sc(items,getR){let p=0,m=0,n=0;items.forEach(it=>{const r=getR(it.id),v=r&&r.v;if(!v||!LV[v])return;n++;if(LV[v].p==null)return;p+=LV[v].p;m+=10});return{p,m,n,tot:items.length,pct:m?Math.round(p/m*100):null}}
+const ambItems=a=>(a.secciones||[]).filter(AMB).flatMap(s=>s.items);
+const otras=a=>(a.secciones||[]).filter(s=>!AMB(s));
+function puntaje(a){const it=ambItems(a);
+ const cs=corrales(a).map(c=>({...c,...sc(it,id=>a.resp[c.cid+'|'+id])}));
+ const ar={};cs.forEach(c=>{const x=ar[c.area]=ar[c.area]||{area:c.area,p:0,m:0,n:0,tot:0,cs:[]};x.p+=c.p;x.m+=c.m;x.n+=c.n;x.tot+=c.tot;x.cs.push(c)});
+ const areas=Object.values(ar).map(x=>({...x,pct:x.m?Math.round(x.p/x.m*100):null}));
+ const ss=otras(a).map(s=>({s,...sc(s.items,id=>a.resp[id])}));
+ let p=0,m=0,n=0,tot=0;[...cs,...ss].forEach(x=>{p+=x.p;m+=x.m;n+=x.n;tot+=x.tot});
+ return{cs,areas,ss,pct:m?Math.round(p/m*100):null,n,tot}}
+const pct=x=>x==null?'–':x+'%';
 const pendingFor=id=>S.outbox.some(o=>o.t!=='del'&&(o.id===id||o.aid===id));
 
 /* ====================== cola de envío ====================== */
@@ -140,7 +160,7 @@ function merge(j){
  for(const id in srv){if(delPend.has(id))continue;const s=srv[id],l=S.audits[id];
   if(!l){S.audits[id]=s;continue}
   const audPend=S.outbox.some(o=>o.t==='aud'&&o.id===id);
-  if(!audPend&&(s.mod||0)>=(l.mod||0)){const r=l.resp;Object.assign(l,s);l.resp=r}
+  if(!audPend&&(s.mod||0)>=(l.mod||0)){const r=l.resp,c=l.corrales;Object.assign(l,s);l.resp=r;l.corrales=uniCorr(c,s.corrales)}else l.corrales=uniCorr(l.corrales,s.corrales);
   const sr=s.resp||{};for(const it in sr){if(S.outbox.some(o=>o.t==='resp'&&o.aid===id&&o.item===it))continue;if(!l.resp[it]||(sr[it].at||0)>=(l.resp[it].at||0))l.resp[it]=sr[it]}
   for(const it in l.resp){if(!sr[it]&&!S.outbox.some(o=>o.t==='resp'&&o.aid===id&&o.item===it))delete l.resp[it]}}
  for(const id in S.audits){if(!srv[id]&&!pendingFor(id))delete S.audits[id]}
@@ -155,15 +175,17 @@ function paintSync(){const n=S.outbox.length,c=$('#conn');
  const b=$('#syncmsg');if(b)b.textContent=n?`${n} cambio${n>1?'s':''} guardado${n>1?'s':''} en el teléfono, falta${n>1?'n':''} enviar`:(S.last?'Todo guardado y enviado':'Guardado en el teléfono')}
 
 /* ====================== pantallas ====================== */
-function refresh(){if(view==='list')rows();else if(view==='audit'){if(!S.audits[curId])goList();else paintAudit()}else if(view==='new'&&!app.querySelector('input[name=sec]'))renderNew();else if(view==='ajustes')renderAjustes()}
-function goList(){curId=null;if(location.hash)history.replaceState(null,'',location.pathname);renderList()}
+function refresh(){if(view==='list')rows();else if(view==='audit'||view==='corral'){if(!S.audits[curId])goList();else if(view==='audit')paintAudit();else paintCorral()}else if(view==='new'&&!app.querySelector('input[name=sec]'))renderNew();else if(view==='ajustes')renderAjustes()}
+function goList(){curId=null;curCid=null;if(location.hash)history.replaceState(null,'',location.pathname);renderList()}
 function list(){return Object.values(S.audits).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||(b.creado||0)-(a.creado||0))}
-function card(a){const sc=score(a.secciones,a.resp||{}),pend=pendingFor(a.id);return `<button class="card" data-id="${esc(a.id)}"><div><strong>${esc(a.est)}</strong>${lugar(a)?` · ${lugar(a)}`:''}<span class="meta">${fdate(a.fecha)} · ${esc(a.por||'')} · ${sc.answered}/${sc.total} ítems</span></div><div class="pill ${lvl(sc.pct)}">${sc.pct==null?'–':sc.pct+'%'}</div><span class="tag ${pend?'pend':a.estado==='cerrada'?'':'live'}">${pend?'Sin enviar':a.estado==='cerrada'?'Cerrada':'En curso'}</span></button>`}
-function rows(){const el=$('#lista');if(!el)return;const q=filtro.toLowerCase();const rs=list().filter(a=>(filtroEst==='todas'||a.estado===filtroEst)&&(!q||`${a.est} ${a.tambo} ${a.area||''} ${a.rodeo||''}`.toLowerCase().includes(q)));
+function porArea(a){const c={};corrales(a).forEach(x=>c[x.area]=(c[x.area]||0)+1);return Object.entries(c).map(([k,v])=>`${k} ${v}`).join(' · ')}
+function card(a){const P=puntaje(a),pend=pendingFor(a.id),nc=P.cs.length,amb=ambItems(a).length>0;
+ return `<button class="card" data-id="${esc(a.id)}"><div><strong>${esc(a.est)}</strong>${a.tambo?` · ${esc(a.tambo)}`:''}<span class="meta">${fdate(a.fecha)} · ${esc(a.por||'')} · ${amb?`${nc} corral${nc===1?'':'es'}`:`${P.n}/${P.tot} ítems`}</span>${nc?`<span class="meta">${esc(porArea(a))}</span>`:''}</div><div class="pill ${lvl(P.pct)}">${pct(P.pct)}</div><span class="tag ${pend?'pend':a.estado==='cerrada'?'':'live'}">${pend?'Sin enviar':a.estado==='cerrada'?'Cerrada':'En curso'}</span></button>`}
+function rows(){const el=$('#lista');if(!el)return;const q=filtro.toLowerCase();const rs=list().filter(a=>(filtroEst==='todas'||a.estado===filtroEst)&&(!q||`${a.est} ${a.tambo} ${corrales(a).map(c=>c.area+' '+c.rodeo).join(' ')}`.toLowerCase().includes(q)));
  el.innerHTML=rs.length?rs.map(card).join(''):`<p class="empty">${Object.keys(S.audits).length?'Ninguna auditoría coincide con la búsqueda.':S.last?'Todavía no hay auditorías. Tocá “Nueva auditoría”.':'Conectate una vez con señal para bajar los ítems y las auditorías.'}</p>`}
 function renderList(){view='list';
  app.innerHTML=`<section class="tools"><button class="btn pri" data-act="nueva">+ Nueva auditoría</button>
- <input id="q" type="search" placeholder="Buscar establecimiento, tambo o rodeo" value="${esc(filtro)}">
+ <input id="q" type="search" placeholder="Buscar campo, tambo o corral" value="${esc(filtro)}">
  <div class="chips">${[['todas','Todas'],['curso','En curso'],['cerrada','Cerradas']].map(([k,t])=>`<button class="chip ${filtroEst===k?'on':''}" data-f="${k}">${t}</button>`).join('')}</div></section><section id="lista"></section>
  <p style="text-align:center"><button class="link" data-act="ajustes">Ajustes, compartir e instalar</button></p>`;
  rows();$('#q').oninput=e=>{filtro=e.target.value;rows()}}
@@ -174,52 +196,78 @@ function renderNew(){view='new';const ests=[...new Set(Object.values(S.audits).m
  <form id="nf" class="form"><label>Establecimiento<input name="est" required list="ests" autocomplete="off" placeholder="Ej.: La Laguna"></label><datalist id="ests">${ests.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
  <label>Tambo <span class="opt">(opcional)</span><input name="tambo" placeholder="Ej.: Tambo 2"></label>
  <label>Fecha<input name="fecha" type="date" required value="${today()}"></label>
- <fieldset><legend>Qué se audita</legend>${secs.length?secs.map((s,i)=>`<label class="chk"><input type="checkbox" name="sec" value="${i}" checked>${esc(s.nombre)} <span class="opt">${s.items.length} ítems</span></label>`).join(''):'<p class="meta">Todavía no bajaron los ítems. Abrí la app una vez con señal.</p>'}</fieldset>
- <div id="arearod" class="form" style="padding:0;border:0;display:none"><fieldset><legend>Área</legend><div class="chips">${S.areas.map(x=>`<label class="chip" style="display:inline-flex;align-items:center;gap:8px"><input type="radio" name="area" value="${esc(x)}" style="width:20px;height:20px;min-height:0">${esc(x)}</label>`).join('')}</div></fieldset>
- <label>Rodeo / corral<input name="rodeo" list="rodeos" autocomplete="off" placeholder="Ej.: Corral 3, Rodeo 1"></label><datalist id="rodeos"></datalist></div>
+ <fieldset><legend>Qué se audita</legend>${secs.length?secs.map((s,i)=>`<label class="chk"><input type="checkbox" name="sec" value="${i}" checked>${esc(s.nombre)} <span class="opt">${s.items.length} ítems${AMB(s)?' por corral':''}</span></label>`).join(''):'<p class="meta">Todavía no bajaron los ítems. Abrí la app una vez con señal.</p>'}</fieldset>
+ <p class="meta">Los corrales (secas, preparto u ordeño) se agregan adentro de la auditoría.</p>
  <button class="btn pri" ${secs.length?'':'disabled'}>Empezar auditoría</button></form>`;
- const nfEl=$('#nf'),ar=$('#arearod');
- const upd=()=>{const sel=[...nfEl.querySelectorAll('input[name=sec]:checked')].map(c=>secs[+c.value]);const on=pideArea(sel);ar.style.display=on?'grid':'none';
-  const e=nfEl.querySelector('[name=est]').value.trim().toLowerCase(),ar2=(nfEl.querySelector('input[name=area]:checked')||{}).value;
-  $('#rodeos').innerHTML=[...new Set(Object.values(S.audits).filter(a=>a.rodeo&&(!e||a.est.toLowerCase()===e)&&(!ar2||a.area===ar2)).map(a=>a.rodeo))].map(r=>`<option value="${esc(r)}">`).join('')};
- nfEl.addEventListener('change',upd);nfEl.querySelector('[name=est]').addEventListener('input',upd);upd();
  $('#nf').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const sel=f.getAll('sec').map(Number);
-  const sc=secs.filter((s,i)=>sel.includes(i)).map((s,i)=>({id:'s'+i,nombre:s.nombre,items:s.items}));if(!sc.length)return toast('Elegí al menos una sección.');
-  let area='',rodeo='';if(pideArea(sc)){area=String(f.get('area')||'');rodeo=String(f.get('rodeo')||'').trim();if(!area)return toast('Elegí el área: '+S.areas.join(', ')+'.');if(!rodeo)return toast('Escribí qué rodeo o corral vas a auditar.')}
-  const now=Date.now(),a={id:rid(),est:String(f.get('est')).trim(),tambo:String(f.get('tambo')||'').trim(),area,rodeo,fecha:String(f.get('fecha')),estado:'curso',notas:'',por:S.cfg.nombre,creado:now,mod:now,secciones:sc,resp:{}};
-  if(!a.est)return;S.audits[a.id]=a;saveAud(a);openAudit(a.id)}}
+  const est=norm(f.get('est')),tambo=norm(f.get('tambo')),fecha=String(f.get('fecha'));if(!est)return;
+  const ya=Object.values(S.audits).find(x=>x.est.toLowerCase()===est.toLowerCase()&&(x.tambo||'').toLowerCase()===tambo.toLowerCase()&&x.fecha===fecha);
+  if(ya){toast('Ya hay una auditoría de ese campo para ese día: te la abro para sumar corrales.');return openAudit(ya.id,true)}
+  const sc2=secs.filter((s,i)=>sel.includes(i)).map((s,i)=>({id:'s'+i,nombre:s.nombre,items:s.items}));if(!sc2.length)return toast('Elegí al menos una sección.');
+  const now=Date.now(),a={id:rid(),est,tambo,fecha,estado:'curso',notas:'',por:S.cfg.nombre,creado:now,mod:now,secciones:sc2,corrales:[],resp:{}};
+  S.audits[a.id]=a;saveAud(a);openAudit(a.id,true)}}
 function saveAud(a){a.mod=Date.now();const{resp,...m}=a;enqueue('a:'+a.id,{t:'aud',...m})}
 
-function openAudit(id){curId=id;view='audit';history.replaceState(null,'','#a-'+id);renderAudit();scrollTo(0,0)}
-function renderAudit(){const a=S.audits[curId];if(!a)return goList();const ro=a.estado==='cerrada';
+function items(list,pre,ro){return list.map(it=>`<div class="item" data-item="${esc(pre+it.id)}"><p class="itxt">${esc(it.t)}</p><div class="lv">${Object.entries(LV).map(([k,v])=>`<button class="lvb ${v.c}" data-v="${k}" aria-pressed="false" ${ro?'disabled':''}>${v.t}</button>`).join('')}</div><input class="obs" placeholder="Observación (opcional)" ${ro?'disabled':''}><p class="by"></p></div>`).join('')}
+function paintItems(a){app.querySelectorAll('.item').forEach(el=>{const key=el.dataset.item,r=a.resp[key]||{};
+ el.querySelectorAll('.lvb').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===r.v)));
+ const ob=el.querySelector('.obs');if(document.activeElement!==ob&&!(key in obsT))ob.value=r.obs||'';
+ el.querySelector('.by').textContent=r.by&&(r.v||r.obs)?`${r.by} · ${ftime(r.at)}`:''})}
+const syncbar=()=>`<div class="syncbar"><div class="in"><span id="syncmsg"></span><button class="btn pri" data-act="save">Guardar y enviar</button></div></div>`;
+function scoreBox(x){const S2=$('#score');if(!S2)return;S2.className='score '+lvl(x.pct);S2.innerHTML=`<b>${pct(x.pct)}</b><small>${x.lbl}</small>`}
+
+function openAudit(id,agregar){curId=id;curCid=null;history.replaceState(null,'','#a-'+id);renderAudit(agregar);scrollTo(0,0)}
+function renderAudit(agregar){const a=S.audits[curId];if(!a)return goList();view='audit';curCid=null;const ro=a.estado==='cerrada',amb=ambItems(a).length>0;
  app.innerHTML=`<button class="back" data-act="back">← Auditorías</button>
- <section class="head"><div><h1>${esc(a.est)}${lugar(a)?` <span>· ${lugar(a)}</span>`:''}</h1><p class="meta">${fdate(a.fecha)} · iniciada por ${esc(a.por||'')} · ${ro?'cerrada':'en curso'}</p></div><div class="score na" id="score"></div></section>
- <div class="bars" id="bars"></div>
- <nav class="secnav">${a.secciones.map(s=>`<button class="chip" data-go="${esc(s.id)}">${esc(s.nombre)}</button>`).join('')}<button class="chip" data-go="notas">Notas</button></nav>
- ${a.secciones.map(s=>`<section class="sec" data-sec="${esc(s.id)}"><h2>${esc(s.nombre)} <span class="pill na" data-spct="${esc(s.id)}">–</span></h2>${s.items.map(it=>`<div class="item" data-item="${esc(it.id)}"><p class="itxt">${esc(it.t)}</p><div class="lv">${Object.entries(LV).map(([k,v])=>`<button class="lvb ${v.c}" data-v="${k}" aria-pressed="false" ${ro?'disabled':''}>${v.t}</button>`).join('')}</div><input class="obs" placeholder="Observación (opcional)" ${ro?'disabled':''}><p class="by"></p></div>`).join('')}</section>`).join('')}
- <section class="sec" data-sec="notas"><h2>Notas generales</h2><textarea id="notas" rows="4" ${ro?'disabled':''} placeholder="Acuerdos con el encargado, próximos pasos…"></textarea></section>
- <section class="actions"><button class="btn" data-act="copy">Compartir resumen</button><button class="btn" data-act="estado">${ro?'Reabrir':'Cerrar auditoría'}</button><button class="btn danger" data-act="del">Eliminar</button></section>
- <div class="syncbar"><div class="in"><span id="syncmsg"></span><button class="btn pri" data-act="save">Guardar y enviar</button></div></div>`;
- $('#notas').value=a.notas||'';$('#notas').oninput=e=>{a.notas=e.target.value;store('audits',S.audits);clearTimeout(notasT);notasT=setTimeout(()=>saveAud(a),800)};
+ <section class="head"><div><h1>${esc(a.est)}${a.tambo?` <span>· ${esc(a.tambo)}</span>`:''}</h1><p class="meta">${fdate(a.fecha)} · iniciada por ${esc(a.por||'')} · ${ro?'cerrada':'en curso'}</p></div><div class="score na" id="score"></div></section>
+ ${amb?`<section class="sec"><h2>Corrales evaluados</h2><div id="corrs"></div>
+  ${ro?'':`<button class="btn pri full" data-act="addcorr" id="addbtn" style="margin-top:12px">+ Agregar corral</button>
+  <form id="cf" class="form" style="display:none;margin-top:12px;padding:12px;border-color:#93c8ab"><fieldset><legend>Área</legend><div class="chips">${S.areas.map(x=>`<label class="chip" style="display:inline-flex;align-items:center;gap:8px"><input type="radio" name="area" value="${esc(x)}" style="width:20px;height:20px;min-height:0">${esc(x)}</label>`).join('')}</div></fieldset>
+  <label>Corral / rodeo<input name="rodeo" list="rodeos" autocomplete="off" placeholder="Ej.: Corral 3"></label><datalist id="rodeos"></datalist>
+  <div class="actions"><button type="button" class="btn" data-act="cancorr">Cancelar</button><button class="btn pri">Empezar corral</button></div></form>`}</section>`:''}
+ ${otras(a).map(s=>`<section class="sec"><h2>${esc(s.nombre)} <span class="pill na" data-spct="${esc(s.id)}">–</span></h2>${items(s.items,'',ro)}</section>`).join('')}
+ <section class="sec"><h2>Notas generales</h2><textarea id="notas" rows="4" ${ro?'disabled':''} placeholder="Acuerdos con el encargado, próximos pasos…"></textarea></section>
+ <section class="actions"><button class="btn" data-act="copy">Compartir resumen</button><button class="btn" data-act="estado">${ro?'Reabrir':'Cerrar auditoría'}</button><button class="btn danger" data-act="del">Eliminar</button></section>${syncbar()}`;
+ $('#notas').value=a.notas||'';$('#notas').oninput=e=>{a.notas=e.target.value;store('audits',S.audits);clearTimeout(notasT);notasT=setTimeout(()=>{notasT=null;saveAud(a)},800)};
+ const cf=$('#cf');
+ if(cf){const upd=()=>{const ar=(cf.querySelector('input[name=area]:checked')||{}).value;const usados=new Set(corrales(a).map(c=>c.cid));
+   $('#rodeos').innerHTML=[...new Set(Object.values(S.audits).filter(x=>x.est.toLowerCase()===a.est.toLowerCase()).flatMap(x=>corrales(x)).filter(c=>(!ar||c.area===ar)&&!usados.has(c.cid)).map(c=>c.rodeo))].map(r=>`<option value="${esc(r)}">`).join('')};
+  cf.addEventListener('change',upd);upd();
+  cf.onsubmit=e=>{e.preventDefault();const area=(cf.querySelector('input[name=area]:checked')||{}).value,rodeo=cap(norm(cf.querySelector('[name=rodeo]').value));
+   if(!area)return toast('Elegí el área: '+S.areas.join(', ')+'.');if(!rodeo)return toast('Escribí el corral o rodeo.');
+   const cid=cidOf(area,rodeo);if(!corrales(a).some(c=>c.cid===cid)){a.corrales=uniCorr(a.corrales,[{area,rodeo}]);store('audits',S.audits);saveAud(a)}openCorral(cid)};
+  if(agregar&&!corrales(a).length)mostrarAgregar()}
  paintAudit()}
-function paintAudit(){const a=S.audits[curId];if(!a||!$('#score'))return;
- if((a.estado==='cerrada')!==!!app.querySelector('.lvb:disabled'))return renderAudit();
- a.secciones.forEach(s=>s.items.forEach(it=>{const el=app.querySelector(`[data-item="${CSS.escape(it.id)}"]`);if(!el)return;const r=a.resp[it.id]||{};
-  el.querySelectorAll('.lvb').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===r.v)));
-  const ob=el.querySelector('.obs');if(document.activeElement!==ob&&!(it.id in obsT))ob.value=r.obs||'';
-  el.querySelector('.by').textContent=r.by&&(r.v||r.obs)?`${r.by} · ${ftime(r.at)}`:''}));
- const sc=score(a.secciones,a.resp);const S2=$('#score');S2.className='score '+lvl(sc.pct);S2.innerHTML=`<b>${sc.pct==null?'–':sc.pct+'%'}</b><small>${sc.answered}/${sc.total} ítems</small>`;
- $('#bars').innerHTML=a.secciones.map((s,i)=>{const x=sc.secs[i];return `<div class="bar"><span>${esc(s.nombre)}</span><span class="tr ${lvl(x.pct)}"><i style="width:${x.pct||0}%"></i></span><span class="v">${x.pct==null?'–':x.pct+'%'}</span></div>`}).join('');
- a.secciones.forEach((s,i)=>{const e=app.querySelector(`[data-spct="${CSS.escape(s.id)}"]`);if(e){const x=sc.secs[i];e.className='pill '+lvl(x.pct);e.textContent=(x.pct==null?'–':x.pct+'%')+` · ${x.n}/${x.tot}`}});
- if(document.activeElement!==$('#notas'))$('#notas').value=a.notas||'';paintSync()}
-function setResp(a,itemId,patch){const r={...(a.resp[itemId]||{}),...patch,by:S.cfg.nombre,at:Date.now()};
- if(!r.v&&!r.obs)delete a.resp[itemId];else a.resp[itemId]=r;
- let sec,txt;a.secciones.forEach(s=>s.items.forEach(it=>{if(it.id===itemId){sec=s.nombre;txt=it.t}}));
- enqueue('r:'+a.id+':'+itemId,{t:'resp',aid:a.id,item:itemId,sec,txt,est:a.est,fecha:a.fecha,area:a.area||'',rodeo:a.rodeo||'',v:r.v||null,obs:r.obs||'',by:r.by,at:r.at});paintAudit()}
-function resumenTxt(a){const sc=score(a.secciones,a.resp),dot={ok:'🟢',mid:'🟡',bad:'🔴',na:'⚪'};
- const L=[`Auditoría de campo – ${[a.est,a.tambo,a.area,a.rodeo].filter(Boolean).join(' · ')}`,`Fecha: ${fdate(a.fecha)}`,`Cumplimiento general: ${sc.pct==null?'sin datos':sc.pct+'%'} (${sc.answered}/${sc.total} ítems evaluados)`,''];
- a.secciones.forEach((s,i)=>{const x=sc.secs[i];L.push(`${dot[lvl(x.pct)]} ${s.nombre}: ${x.pct==null?'–':x.pct+'%'}`);
-  s.items.forEach(it=>{const r=a.resp[it.id];if(r&&(r.v==='m'||r.v==='r'||r.obs))L.push(`   ${r.v?dot[LV[r.v].c]:'•'} ${it.t}${r.obs?' — '+r.obs:''}`)});L.push('')});
+function mostrarAgregar(){const cf=$('#cf'),b=$('#addbtn');if(!cf)return;cf.style.display='grid';if(b)b.style.display='none';cf.scrollIntoView({block:'center'})}
+function paintAudit(){const a=S.audits[curId];if(!a||!$('#score')||view!=='audit')return;
+ if((a.estado==='cerrada')!==!!app.querySelector('#notas:disabled'))return renderAudit();
+ const P=puntaje(a),nc=P.cs.length;scoreBox({pct:P.pct,lbl:ambItems(a).length?`${nc} corral${nc===1?'':'es'}`:`${P.n}/${P.tot} ítems`});
+ const el=$('#corrs');if(el)el.innerHTML=nc?P.areas.map(x=>`<div class="ar"><b>${esc(x.area)}</b><span class="pill ${lvl(x.pct)}">${pct(x.pct)}</span></div>${x.cs.map(c=>`<button class="corr" data-cid="${esc(c.cid)}"><span>${esc(c.rodeo)}</span><span class="pill ${lvl(c.pct)}">${pct(c.pct)} · ${c.n}/${c.tot}</span></button>`).join('')}`).join(''):'<p class="meta">Todavía no hay corrales. Tocá “Agregar corral”.</p>';
+ P.ss.forEach(x=>{const e=app.querySelector(`[data-spct="${CSS.escape(x.s.id)}"]`);if(e){e.className='pill '+lvl(x.pct);e.textContent=`${pct(x.pct)} · ${x.n}/${x.tot}`}});
+ paintItems(a);if(document.activeElement!==$('#notas'))$('#notas').value=a.notas||'';paintSync()}
+
+function openCorral(cid){curCid=cid;view='corral';renderCorral();scrollTo(0,0)}
+function renderCorral(){const a=S.audits[curId];if(!a)return goList();const c=corrales(a).find(x=>x.cid===curCid);if(!c)return renderAudit();view='corral';const ro=a.estado==='cerrada';
+ app.innerHTML=`<button class="back" data-act="toaud">← ${esc(a.est)}${a.tambo?' · '+esc(a.tambo):''} · ${fdate(a.fecha).slice(0,5)}</button>
+ <section class="head"><div><h1>${esc(c.area)} <span>· ${esc(c.rodeo)}</span></h1><p class="meta">${esc(a.est)}${a.tambo?' · '+esc(a.tambo):''} · ${fdate(a.fecha)}</p></div><div class="score na" id="score"></div></section>
+ ${(a.secciones||[]).filter(AMB).map(s=>`<section class="sec"><h2>${esc(s.nombre)}</h2>${items(s.items,c.cid+'|',ro)}</section>`).join('')}
+ <section class="actions"><button class="btn" data-act="toaud">Volver a la auditoría</button>${ro?'':'<button class="btn pri" data-act="otrocorr">+ Otro corral</button>'}</section>${syncbar()}`;
+ paintCorral()}
+function paintCorral(){const a=S.audits[curId];if(!a||view!=='corral')return;const c=corrales(a).find(x=>x.cid===curCid);if(!c)return renderAudit();
+ const x=sc(ambItems(a),id=>a.resp[c.cid+'|'+id]);scoreBox({pct:x.pct,lbl:`${x.n}/${x.tot} ítems`});paintItems(a);paintSync()}
+
+function setResp(a,key,patch){const r={...(a.resp[key]||{}),...patch,by:S.cfg.nombre,at:Date.now()};
+ if(!r.v&&!r.obs)delete a.resp[key];else a.resp[key]=r;
+ const p=key.split('|'),itemId=p[p.length-1];let area='',rodeo='';
+ if(p.length===3){const c=corrales(a).find(x=>x.cid===p[0]+'|'+p[1]);area=c?c.area:p[0];rodeo=c?c.rodeo:cap(p[1])}
+ let sec,txt;(a.secciones||[]).forEach(s=>s.items.forEach(it=>{if(it.id===itemId){sec=s.nombre;txt=it.t}}));
+ enqueue('r:'+a.id+':'+key,{t:'resp',aid:a.id,item:key,sec,txt,est:a.est,fecha:a.fecha,Tambo:a.tambo||'',area,rodeo,v:r.v||null,obs:r.obs||'',by:r.by,at:r.at});
+ if(view==='corral')paintCorral();else paintAudit()}
+function resumenTxt(a){const P=puntaje(a),dot={ok:'🟢',mid:'🟡',bad:'🔴',na:'⚪'},it=ambItems(a);
+ const L=[`Auditoría de campo – ${[a.est,a.tambo].filter(Boolean).join(' · ')}`,`Fecha: ${fdate(a.fecha)}`,`Cumplimiento general: ${P.pct==null?'sin datos':P.pct+'%'}${P.cs.length?` (${P.cs.length} corrales)`:''}`,''];
+ const linea=(r,t,ind)=>{if(r&&(r.v==='m'||r.v==='r'||r.obs))L.push(`${ind}${r.v?dot[LV[r.v].c]:'•'} ${t}${r.obs?' — '+r.obs:''}`)};
+ P.areas.forEach(x=>{L.push(`${dot[lvl(x.pct)]} ${x.area}: ${pct(x.pct)}`);x.cs.forEach(c=>{L.push(`   ${c.rodeo}: ${pct(c.pct)} (${c.n}/${c.tot})`);it.forEach(i=>linea(a.resp[c.cid+'|'+i.id],i.t,'      '))});L.push('')});
+ P.ss.forEach(x=>{L.push(`${dot[lvl(x.pct)]} ${x.s.nombre}: ${pct(x.pct)}`);x.s.items.forEach(i=>linea(a.resp[i.id],i.t,'   '));L.push('')});
  if(a.notas)L.push('Notas: '+a.notas);return L.join('\n').trim()}
 
 function shareLink(){return location.origin+location.pathname+'?api='+encodeURIComponent(S.cfg.api)+'&codigo='+encodeURIComponent(S.cfg.codigo)}
@@ -248,21 +296,25 @@ function renderSetup(){view='setup';app.innerHTML=`<h1>Bienvenida/o</h1><p class
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.f){filtroEst=t.dataset.f;return renderList()}
  if(t.classList.contains('card'))return openAudit(t.dataset.id);
- if(t.dataset.go){const s=app.querySelector(`[data-sec="${CSS.escape(t.dataset.go)}"]`);if(s)s.scrollIntoView({behavior:'smooth'});return}
+ if(t.classList.contains('corr'))return openCorral(t.dataset.cid);
  const a=S.audits[curId];
- if(t.classList.contains('lvb')&&a){const id=t.closest('.item').dataset.item,cur=(a.resp[id]||{}).v;return setResp(a,id,{v:cur===t.dataset.v?null:t.dataset.v})}
+ if(t.classList.contains('lvb')&&a){const key=t.closest('.item').dataset.item,cur=(a.resp[key]||{}).v;return setResp(a,key,{v:cur===t.dataset.v?null:t.dataset.v})}
  const act=t.dataset.act;if(!act)return;
  if(act==='nueva')return renderNew();if(act==='back')return goList();if(act==='ajustes')return renderAjustes();
  if(act==='sync')return sync(true);
- if(act==='save'){for(const k in obsT){clearTimeout(obsT[k]);obsT[k]()}if(notasT&&a){clearTimeout(notasT);notasT=null;saveAud(a)}return sync(true)}
+ if(act==='addcorr')return mostrarAgregar();
+ if(act==='cancorr'){$('#cf').style.display='none';$('#addbtn').style.display='';return}
+ if(act==='toaud'){renderAudit();return scrollTo(0,0)}
+ if(act==='otrocorr'){renderAudit();return mostrarAgregar()}
+ if(act==='save'){for(const k in obsT){obsT[k]()}if(notasT&&a){clearTimeout(notasT);notasT=null;saveAud(a)}return sync(true)}
  if(act==='copy'&&a){const tx=resumenTxt(a);if(navigator.share)navigator.share({text:tx}).catch(()=>{});else navigator.clipboard.writeText(tx).then(()=>toast('Resumen copiado.')).catch(()=>showCopy(tx));return}
  if(act==='estado'&&a){const ce=a.estado==='cerrada';return ask(ce?'¿Reabrir la auditoría para seguir cargando?':'¿Cerrar la auditoría? Queda en solo lectura (se puede reabrir).',ce?'Reabrir':'Cerrar',()=>{a.estado=ce?'curso':'cerrada';store('audits',S.audits);saveAud(a);renderAudit()})}
- if(act==='del'&&a)return ask(`¿Eliminar la auditoría de ${[a.est,a.tambo,a.area,a.rodeo].filter(Boolean).join(' · ')} (${fdate(a.fecha)})? Se borra para todos y no se puede deshacer.`,'Eliminar',()=>{const id=a.id;S.outbox=S.outbox.filter(o=>o.id!==id&&o.aid!==id);delete S.audits[id];enqueue('d:'+id,{t:'del',id});goList();toast('Auditoría eliminada.')});
+ if(act==='del'&&a)return ask(`¿Eliminar la auditoría de ${[a.est,a.tambo].filter(Boolean).join(' · ')} (${fdate(a.fecha)}) con todos sus corrales? Se borra para todos y no se puede deshacer.`,'Eliminar',()=>{const id=a.id;S.outbox=S.outbox.filter(o=>o.id!==id&&o.aid!==id);delete S.audits[id];enqueue('d:'+id,{t:'del',id});goList();toast('Auditoría eliminada.')});
  if(act==='sharelink'){const l=shareLink();if(navigator.share)navigator.share({title:'Auditoría de campo',text:'App de auditoría de campo APSAVET. Abrila, poné tu nombre e instalala en el celular:',url:l}).catch(()=>{});else navigator.clipboard.writeText(l).then(()=>toast('Link copiado.')).catch(()=>showCopy(l,'Copiá el link y mandáselo:'));return}
  if(act==='instalar'&&instEv){instEv.prompt();instEv=null;return}
 });
-document.addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('obs'))return;const a=S.audits[curId];if(!a)return;const id=t.closest('.item').dataset.item;clearTimeout(obsT[id]);
- const fire=()=>{delete obsT[id];setResp(a,id,{obs:t.value})};obsT[id]=fire;setTimeout(()=>{if(obsT[id]===fire)fire()},800)});
+document.addEventListener('input',e=>{const t=e.target;if(!t.classList.contains('obs'))return;const a=S.audits[curId];if(!a)return;const key=t.closest('.item').dataset.item;
+ const fire=()=>{delete obsT[key];setResp(a,key,{obs:t.value})};obsT[key]=fire;setTimeout(()=>{if(obsT[key]===fire)fire()},800)});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;if(view==='ajustes')renderAjustes()});
 
 /* ====================== inicio ====================== */
